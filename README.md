@@ -2,7 +2,7 @@
 
 Link: https://mavirrt.github.io/P26117---ASCEND-AUDIT---Data-Check/
 
-Luồng tự động: SurveyToGo → Google Sheet (Apps Script, 15 phút) → GitHub Actions (30 phút) chạy QC → `index.html`.
+Luồng tự động: SurveyToGo → Google Sheet (Apps Script, 15 phút) → GitHub Actions (15 phút) chạy QC → `index.html`.
 
 - `pipeline/convert.py`: đổi cột Sheet về đúng cấu trúc file export STG.
 - `pipeline/qc.py`, `enrich.py`, `report.py`: bộ check QC.
