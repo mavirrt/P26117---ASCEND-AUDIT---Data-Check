@@ -259,13 +259,10 @@ for _, r in df.iterrows():
 # ---- Doanh số model so với doanh thu khai báo (Q30 × tỉ trọng Q3)
 def rev_upper(v):
     t = str(v).lower().replace(',', '').replace('.', '')
-    nums = [float(x) for x in re.findall(r'\d+', t)]
-    if not nums or 'trên' in t:
+    if 'trên' in t:
         return np.nan
-    m = max(nums)
-    if 'tỷ' in t and m < 1000: return m * 1e9
-    if 'triệu' in t and m < 100000: return m * 1e6
-    return m
+    vals = [float(n) * {'tỷ': 1e9, 'triệu': 1e6}.get(u, 1) for n, u in re.findall(r'(\d+)\s*(tỷ|triệu)?', t)]
+    return max(vals) if vals else np.nan
 it['val'] = it.qty * it.price_k * 1000
 CATS = [('Máy bơm', ['Máy bơm'], 'T_Q3_2_4'), ('Quạt', ['Quạt trần', 'Quạt hút'], 'T_Q3_2_3')]
 for idx, r in df.iterrows():
