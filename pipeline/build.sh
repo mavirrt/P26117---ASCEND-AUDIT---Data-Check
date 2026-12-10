@@ -4,9 +4,19 @@ set -euo pipefail
 : "${SHEET_ID:?Thiếu SHEET_ID (GitHub secret)}"
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(dirname "$HERE")"
 W="$(mktemp -d)"; cd "$W"
-base="https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet="
-curl -fsSL "${base}Data_Label" -o label.csv
-curl -fsSL "${base}Data_Code" -o code.csv
+# chấp nhận cả ID lẫn nguyên link Sheet; bỏ khoảng trắng/xuống dòng thừa
+SID=$(printf '%s' "$SHEET_ID" | tr -d '[:space:]' | sed -E 's#.*/spreadsheets/d/([^/?#]+).*#\1#')
+echo "SHEET_ID: ${#SID} ký tự (đúng là 44)"
+base="https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&sheet="
+get() {
+  code=$(curl -sSL -o "$2" -w '%{http_code}' "${base}$1")
+  if [ "$code" != "200" ] || grep -qi '<html' "$2"; then
+    echo "LỖI: không đọc được sheet '$1' (HTTP $code). Kiểm tra secret SHEET_ID và Sheet đang để 'Anyone with the link can view'."; exit 1
+  fi
+}
+get Data_Label label.csv
+get Data_Code code.csv
+echo "Đã tải $(($(wc -l < label.csv)-1)) dòng"
 python3 "$HERE/convert.py" label.csv code.csv "$HERE/columns.json" data.xlsx
 python3 "$HERE/qc.py" data.xlsx > qc.log
 python3 "$HERE/report.py" data.xlsx > report.log
