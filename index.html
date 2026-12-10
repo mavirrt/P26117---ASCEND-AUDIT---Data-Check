@@ -242,11 +242,6 @@ details.meth[open] summary::after{transform:rotate(-135deg)}
   </div>
 
   <div class="sec">
-    <div class="sec-h"><h2>Kế hoạch xử lý</h2><p>Gộp theo vấn đề · ưu tiên giảm dần</p></div>
-    <div class="card"><div class="tw"><table id="t_plan"></table></div></div>
-  </div>
-
-  <div class="sec">
     <div class="sec-h"><h2>Dấu hiệu cheating cần back-check</h2><p>Chồng giờ cùng PVV · bộ trả lời giống ≥85% · không kết luận PVV gian lận</p></div>
     <div class="card"><div class="tw" style="max-height:380px"><table id="t_cheat"></table></div></div>
   </div>
@@ -368,7 +363,7 @@ function renderDash(){
   const dd=days.map(d=>{const x=IV.filter(i=>i.date===d);const e=x.filter(i=>ivConf.has(i.sbj)).length;return {d,c:x.length-e,e}});
   mk('c_day',{type:'bar',data:{labels:days.map(d=>d.slice(8)+'/'+d.slice(5,7)),datasets:[ds('Phiếu sạch',dd.map(d=>d.c),COL.clean),ds('Có lỗi xác nhận',dd.map(d=>d.e),COL.crit)]},
     options:{maintainAspectRatio:false,layout:{padding:{top:18}},plugins:{legend:{display:false},endLabel:{on:1}},scales:axes(false,true)}});
-  pvvTable(pv);planTable(IS);cheatTable(IV);
+  pvvTable(pv);cheatTable(IV);
 }
 function pvvScore(IV,IS){
   return uniq(IV.map(i=>i.pvv)).map(p=>{const iv=IV.filter(i=>i.pvv===p),is=IS.filter(e=>e.pvv===p);
