@@ -93,12 +93,12 @@ notes = [
 notesT = pd.DataFrame(notes, columns=['Mục', 'Nội dung'])
 
 with pd.ExcelWriter(XL, engine='openpyxl') as w:
-    kpi.to_excel(w, 'Tổng quan', index=False, startrow=3)
-    cityT.to_excel(w, 'Tổng quan', index=False, startrow=len(kpi) + 7)
-    pvT.to_excel(w, 'Theo PVV', index=False, startrow=3)
-    detail.to_excel(w, 'Chi tiết vấn đề', index=False, startrow=3)
-    (C.rename(columns={'City': 'Thành phố', 'Loai': 'Dấu hiệu', 'BangChung': 'Bằng chứng'}) if len(C) else pd.DataFrame({'Ghi chú': ['Không có']})).to_excel(w, 'Dấu hiệu cheating', index=False, startrow=3)
-    notesT.to_excel(w, 'Phương pháp', index=False, startrow=3)
+    kpi.to_excel(w, sheet_name='Tổng quan', index=False, startrow=3)
+    cityT.to_excel(w, sheet_name='Tổng quan', index=False, startrow=len(kpi) + 7)
+    pvT.to_excel(w, sheet_name='Theo PVV', index=False, startrow=3)
+    detail.to_excel(w, sheet_name='Chi tiết vấn đề', index=False, startrow=3)
+    (C.rename(columns={'City': 'Thành phố', 'Loai': 'Dấu hiệu', 'BangChung': 'Bằng chứng'}) if len(C) else pd.DataFrame({'Ghi chú': ['Không có']})).to_excel(w, sheet_name='Dấu hiệu cheating', index=False, startrow=3)
+    notesT.to_excel(w, sheet_name='Phương pháp', index=False, startrow=3)
 
 wb = load_workbook(XL)
 NAVY = '1F2A44'
