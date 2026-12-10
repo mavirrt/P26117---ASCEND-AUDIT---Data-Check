@@ -34,12 +34,12 @@ button,select,input{font:inherit;color:inherit}
 .crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink3);white-space:nowrap}
 .crumb b{color:var(--ink);font-weight:600}
 .crumb .sl{color:var(--ink4)}
-.seg-tabs{margin-left:auto;display:inline-flex;background:var(--sunken);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
-.tab{border:0;background:transparent;padding:6px 14px;border-radius:7px;font-weight:600;font-size:13px;color:var(--ink3);cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:all .15s}
-.tab:hover{color:var(--ink)}
-.tab.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.08),0 0 0 1px rgba(15,23,42,.04)}
-.tab .ct{font-size:11px;padding:0 6px;border-radius:6px;background:var(--line);color:var(--ink2);line-height:18px}
-.tab.on .ct{background:var(--accent-soft);color:var(--accent)}
+.seg-tabs{margin-left:auto;display:inline-flex;background:#e8edf5;border:1px solid #d5dce8;border-radius:12px;padding:4px;gap:4px}
+.tab{border:0;background:transparent;padding:9px 18px;border-radius:9px;font-weight:700;font-size:14px;color:#334155;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:all .15s}
+.tab:hover{color:var(--ink);background:rgba(255,255,255,.7)}
+.tab.on{background:var(--accent);color:#fff;box-shadow:0 2px 6px rgba(37,99,235,.35)}
+.tab .ct{font-size:12px;padding:0 7px;border-radius:6px;background:#fff;color:var(--ink);line-height:20px;font-weight:700}
+.tab.on .ct{background:rgba(255,255,255,.22);color:#fff}
 /* ---------- hero ---------- */
 .wrap{max-width:1360px;margin:0 auto;padding:0 32px 64px}
 .hero{padding:28px 0 6px;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
@@ -148,8 +148,15 @@ tr.click{cursor:pointer}
 .seg{display:inline-flex;background:var(--sunken);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
 .seg button{border:0;background:transparent;padding:6px 14px;border-radius:7px;font-weight:600;font-size:13px;color:var(--ink3);cursor:pointer}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.08),0 0 0 1px rgba(15,23,42,.04)}
-.pager{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
-.pager .btn{height:32px}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid var(--line);background:#f8fafc;font-size:13.5px;color:var(--ink2);font-weight:600;flex-wrap:wrap}
+.pager .nav{display:flex;align-items:center;gap:6px}
+.pager .btn{height:38px;min-width:38px;justify-content:center;border:1px solid #cbd5e1;color:var(--ink);font-size:14px;font-weight:700;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+.pager .btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent);background:#fff}
+.pager .btn.step{background:var(--accent);border-color:var(--accent);color:#fff;padding:0 16px}
+.pager .btn.step:hover:not(:disabled){background:#1d4ed8;color:#fff}
+.pager .btn.cur{background:var(--ink);border-color:var(--ink);color:#fff}
+.pager .btn:disabled{opacity:.35}
+.pager .dots{color:var(--ink3);padding:0 2px}
 .empty{padding:36px;text-align:center;color:var(--ink3)}
 details.meth summary{cursor:pointer;font-weight:600;padding:16px 20px;list-style:none;display:flex;justify-content:space-between;align-items:center}
 details.meth summary::-webkit-details-marker{display:none}
@@ -267,7 +274,7 @@ details.meth[open] summary::after{transform:rotate(-135deg)}
     <div style="display:flex;gap:10px;align-items:center"><span class="muted" id="x_count"></span><button class="btn pri" id="x_csv"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Xuất CSV</button></div>
   </div>
   <div class="card"><div class="tw" style="max-height:640px"><table id="t_det"></table></div>
-    <div class="pager"><span id="pg_info"></span><span><button class="btn" id="pg_prev">‹ Trước</button> <button class="btn" id="pg_next">Sau ›</button></span></div>
+    <div class="pager"><span id="pg_info"></span><span class="nav"><button class="btn step" id="pg_prev">‹ Trước</button><span class="nav" id="pg_nums"></span><button class="btn step" id="pg_next">Sau ›</button></span></div>
   </div>
 </section>
 
@@ -492,6 +499,9 @@ function renderDet(){
   $$('#t_det th.s').forEach(th=>th.onclick=()=>{const k=th.dataset.k;dSort={k,d:dSort.k===k?-dSort.d:1};renderDet()});
   $('#pg_info').textContent=rows.length?`Hiển thị ${page*PS+1}–${Math.min(rows.length,page*PS+PS)} / ${fmt(rows.length)}`:'';
   $('#pg_prev').disabled=page===0;$('#pg_next').disabled=page>=pages-1;
+  {const L=[];for(let i=0;i<pages;i++){if(i===0||i===pages-1||Math.abs(i-page)<=1)L.push(i);else if(L.at(-1)!=='…')L.push('…')}
+   $('#pg_nums').innerHTML=pages>1?L.map(i=>i==='…'?'<span class="dots">…</span>':`<button class="btn${i===page?' cur':''}" data-p="${i}">${i+1}</button>`).join(''):'';
+   $$('#pg_nums .btn').forEach(b=>b.onclick=()=>{page=+b.dataset.p;renderDet();$('#det').scrollIntoView({behavior:'smooth'})})}
 }
 $('#x_csv').onclick=()=>{const {rows,CSV}=window._rows;
   const csv=[CSV.map(c=>c[0])].concat(rows.map(r=>CSV.map(c=>{let x=r[c[1]];if(Array.isArray(x))x=x.join('; ');return x??''})))
