@@ -16,6 +16,12 @@ ACT = {  # check: (hành động đề xuất, người xử lý, ưu tiên)
  'Số lượng bất thường': ('Xác minh số lượng với PVV', 'Supervisor', 'Trung bình'),
  'Loại/số cánh khác các cửa hàng khác': ('Đối chiếu thông số model của hãng; recode nếu sai', 'DP', 'Thấp'),
  'Quận/huyện không khớp thành phố': ('Chuẩn hóa tên quận/huyện theo địa chỉ cửa hàng', 'DP', 'Thấp'),
+ 'Trả lời sai điều kiện lọc': ('Kiểm tra logic lọc trên script STG; DP xóa câu trả lời thừa', 'PM + DP', 'Cao'),
+ 'Thiếu câu theo điều kiện lọc': ('PVV bổ sung câu còn thiếu; kiểm tra script STG có bỏ qua câu không', 'Supervisor', 'Cao'),
+ 'Có bán nhưng khai 0 model': ('Xác minh với PVV: cửa hàng có bán nhưng không nhớ model, hay chọn nhầm ngành hàng', 'Supervisor', 'Trung bình'),
+ 'Doanh số model vượt doanh thu khai báo': ('Xác minh lại số lượng bán/tháng, giá, khung doanh thu Q30 và tỉ trọng Q3', 'Supervisor', 'Trung bình'),
+ 'Loại model không khớp cơ cấu loại': ('Xác minh loại máy của model và tỉ trọng loại ở Q4B/Q4C; sửa một trong hai', 'Supervisor', 'Trung bình'),
+ 'Thông tin cửa hàng bất thường': ('Xác minh diện tích, số nhân viên, doanh thu với PVV', 'Supervisor', 'Thấp'),
  'Thời lượng quá ngắn': ('Back-check phiếu (gọi lại cửa hàng) – ưu tiên PVV có nhiều phiếu ngắn', 'QC/Supervisor', 'Cao'),
  'Phiếu mở quá lâu': ('Xác minh thời điểm phỏng vấn thực tế và nguồn dữ liệu nhập bù', 'Supervisor', 'Trung bình'),
 }

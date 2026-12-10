@@ -73,21 +73,24 @@ detail.columns = ['ID', 'SbjNum', 'Thành phố', 'PVV', 'Ngành hàng', 'Nhóm 
 detail.insert(0, 'STT', range(1, len(detail) + 1)); detail['Trạng thái xử lý'] = 'Chưa xử lý'; detail['Ghi chú PM'] = ''
 fz = r['fences']
 notes = [
- ('Nguồn dữ liệu', 'Ascend_AUDIT – 24Nov26 (export 09/12/2026 17:18), 141 phiếu × 821 cột. File gốc không bị chỉnh sửa.'),
+ ('Nguồn dữ liệu', f'Google Sheet đồng bộ từ SurveyToGo mỗi 15 phút (survey Ascend AUDIT 24Nov26), {len(df)} phiếu. QC chạy lại tự động mỗi 15 phút.'),
  ('Ánh xạ cột', 'ID phiếu: ID (kèm SbjNum) · PVV: Int_infor (chuẩn hóa hoa/thường) · Thành phố: S0 · Quận: Q_9 · Cửa hàng: T_S0B_1–3 · SĐT: T_S1_2 · Loại cửa hàng: S2 · Thời gian: VStart/VEnd/Duration'),
  ('Ánh xạ cột', 'Vòng lặp model – Quạt trần: QTk_A1_2/A3/A8/A9 · Quạt hút: QTGk_B1_2/B3/B8/B9 · Máy bơm: MBk_C1_2/C3/C5/C6 (model / loại / số lượng / giá)'),
  ('Mức độ', 'Lỗi xác nhận: sai chắc chắn, phải sửa trước khi chạy bảng. Cần kiểm tra: bất thường thống kê hoặc dấu hiệu, cần PVV/Supervisor xác minh.'),
- ('Logic', 'Tổng % các mục đã chọn = 100 (sai số 0,5); không có % ở mục không chọn; mục đã chọn phải có % – kiểm tra trên 16 cặp câu Q3–Q7, Q13. Không phát sinh lỗi.'),
+ ('Logic', 'Tổng % các mục đã chọn = 100 (sai số 0,5); không có % ở mục không chọn; mục đã chọn phải có % – kiểm tra trên 16 cặp câu Q3–Q7, Q13. Số model khai báo khớp số dòng model.'),
+ ('Điều kiện lọc', 'Câu con chỉ được trả lời khi câu mẹ chọn đúng mã, và phải trả lời khi câu mẹ chọn: Q3 Quạt → Q4A · Q3 Máy bơm → Q4B, Q5E–Q7F, loop máy bơm · Q4A Quạt trần → Q5A–Q7B, Q13C, loop quạt trần · Q4A Quạt thông gió → Q4C, Q5C–Q7D, loop quạt thông gió · Q13C ốp che → Q13D · Q13C ống ty → Q13E. Luật suy từ cấu trúc dữ liệu (chưa có bảng hỏi đi kèm).'),
+ ('Doanh số so với doanh thu', 'Σ(số lượng × giá) các model của ngành hàng so với doanh thu tối đa của khung Q30 × tỉ trọng ngành hàng ở Q3. Vượt quá 3 lần → Cần kiểm tra. Quạt = quạt trần + quạt hút so với tỉ trọng Quạt ở Q3.'),
+ ('Loại sản phẩm', 'Model trong loop thuộc loại có tỉ trọng 0 ở Q4B (máy bơm) / Q4C (quạt thông gió) → Cần kiểm tra.'),
+ ('Thông tin cửa hàng', 'Diện tích Q1A ngoài 5–1.000 m², số nhân viên Q2 ngoài 1–30, hoặc doanh thu ≥500 triệu nhưng chỉ 1 người bán → Cần kiểm tra.'),
  ('Đơn vị giá', 'Đa số phiếu nhập giá theo nghìn đồng. Giá ≥100.000 coi là nhập theo đồng → Lỗi xác nhận; khi so sánh giá đã quy về nghìn đồng.'),
  ('Ngưỡng giá', f"IQR trên log giá theo ngành hàng (nghìn đ): Quạt trần {fz['Quạt trần'][0]:,.0f}–{fz['Quạt trần'][1]:,.0f} · Quạt hút {fz['Quạt hút'][0]:,.0f}–{fz['Quạt hút'][1]:,.0f} · Máy bơm {fz['Máy bơm'][0]:,.0f}–{fz['Máy bơm'][1]:,.0f}. Cùng model (≥3 quan sát): lệch >50% so với trung vị."),
  ('Ngưỡng số lượng', f"> Q3 + 3×IQR: Quạt trần {fz['Quạt trần_qty']:g} · Quạt hút {fz['Quạt hút_qty']:g} · Máy bơm {fz['Máy bơm_qty']:g}. Số lượng ≥1.000 gần bằng giá → nhập nhầm giá (Lỗi xác nhận)."),
  ('Thông số model', 'Loại/số cánh khác với ≥60% các phiếu cùng model (model có ≥3 phiếu) → Cần kiểm tra.'),
- ('Trùng lặp', 'So SĐT và tên + số nhà + đường sau chuẩn hóa (bỏ dấu, hạ chữ). Trùng trong cùng PVV = nhập lại, không tính lỗi; chỉ tính trùng giữa PVV khác nhau. Trùng ID luôn là lỗi. Kết quả: 2 cặp trùng SĐT trong cùng PVV (1156/1058, 4114/4115), không có trùng giữa PVV.'),
- ('Cheating', 'Chỉ là dấu hiệu: cùng PVV mở 2 phiếu chồng giờ ≥5 phút; 2 phiếu giống ≥85% câu trả lời. Không kết luận gian lận. Kết quả: không phát hiện trường hợp nào.'),
+ ('Trùng lặp', 'So SĐT và tên + số nhà + đường sau chuẩn hóa (bỏ dấu, hạ chữ). Trùng trong cùng PVV = nhập lại, không tính lỗi; chỉ tính trùng giữa PVV khác nhau. Trùng ID luôn là lỗi. '),
+ ('Cheating', 'Chỉ là dấu hiệu: cùng PVV mở 2 phiếu chồng giờ ≥5 phút; 2 phiếu giống ≥85% câu trả lời. Không kết luận gian lận. '),
  ('Đã bỏ', 'Theo yêu cầu PM (10/12/2026): bỏ check Thời lượng quá ngắn, Phiếu mở quá lâu và Thiếu loại/số cánh (không phải lỗi). Lý do bỏ 2 check thời lượng: dữ liệu nhập qua web sau khi phỏng vấn nên thời lượng không phản ánh thời gian phỏng vấn thực tế.'),
  ('Xếp loại PVV', 'Đỏ: ≥50% phiếu có lỗi xác nhận, hoặc ≥5 lỗi xác nhận, hoặc ≥3 dấu hiệu cheating. Vàng: có lỗi xác nhận / dấu hiệu cheating / ≥3 điểm cần kiểm tra. Xanh: còn lại.'),
  ('Không kiểm tra', 'GPS và quãng di chuyển (cột GPS trống toàn bộ); ảnh (file không có cột ảnh); bảng hỏi không đi kèm nên ý nghĩa ô số lượng được suy ra từ dữ liệu.'),
- ('Lưu ý', 'Q_17_S (ghi rõ loại cửa hàng "Khác") trống ở cả 141 phiếu – nhiều khả năng file export không xuất cột này.'),
  ('Lưu ý', 'SbjNam ≠ ID để mức Cần kiểm tra. Ở dự án Ascend CENSUS check này được bỏ qua – nếu Audit cũng vậy thì lọc bỏ.'),
 ]
 notesT = pd.DataFrame(notes, columns=['Mục', 'Nội dung'])

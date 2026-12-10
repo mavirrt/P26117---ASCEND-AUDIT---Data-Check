@@ -93,6 +93,38 @@ for _, r in df.iterrows():
     if str(r['SbjNam']) != r['IDs']:
         add(r, 'A. Logic', 'SbjNam ≠ ID', f"SbjNam={str(r['SbjNam'])[:40]} / ID={r['IDs']}", 'Mã phiếu nhập khác ID', 'Nghi ngờ')
 
+
+# ---------------- A. Điều kiện lọc (routing) ----------------
+# Luật suy từ cấu trúc bảng hỏi: câu con chỉ hỏi khi câu mẹ chọn đúng mã.
+def anyans(r, pref):
+    cs = [c for c in cols if c.startswith(pref)]
+    return any(not blank(r[c]) for c in cs)
+ROUTES = [  # (điều kiện, tên điều kiện, [tiền tố cột câu con], tên câu con)
+    ('A_Q3_1_3', 'Q3 có bán Quạt', ['A_Q4A_1_'], 'Q4A'),
+    ('A_Q3_1_4', 'Q3 có bán Máy bơm', ['A_Q4B_1_', 'A_Q5E_', 'A_Q6E_', 'A_Q7E_', 'MB_TOTAL_SL'], 'Q4B, Q5E–Q7F, số model máy bơm'),
+    ('A_Q4A_1_1', 'Q4A có Quạt trần', ['A_Q5A_', 'A_Q6A_', 'A_Q7A_', 'A_Q13C_', 'QT_TOTAL_SL'], 'Q5A–Q7B, Q13C, số model quạt trần'),
+    ('A_Q4A_1_5', 'Q4A có Quạt thông gió', ['A_Q4C_1_', 'A_Q5C_', 'A_Q6C_', 'A_Q7C_', 'QTG_TOTAL_SL'], 'Q4C, Q5C–Q7D, số model quạt thông gió'),
+    ('A_Q13C_1', 'Q13C có quạt ốp che', ['A_Q13D_'], 'Q13D'),
+    ('A_Q13C_2', 'Q13C có quạt ống ty', ['A_Q13E_'], 'Q13E'),
+]
+for _, r in df.iterrows():
+    for cond, cname, kids, kname in ROUTES:
+        if cond not in cols:
+            continue
+        parent_asked = not blank(r[cond])
+        on = sel(r[cond])
+        for pref in kids:
+            has = anyans(r, pref)
+            q = pref.rstrip('_').replace('A_', '')
+            if parent_asked and not on and has:
+                add(r, 'A. Logic', 'Trả lời sai điều kiện lọc', f'{q} có trả lời', f'{cname} = không, nhưng vẫn trả lời {q}')
+            if on and not has:
+                add(r, 'A. Logic', 'Thiếu câu theo điều kiện lọc', f'{q} trống', f'{cname} = có, nhưng {q} bỏ trống')
+    # có bán máy bơm/quạt nhưng khai 0 model
+    for cond, totc, cat in [('A_Q3_1_4', 'MB_TOTAL_SL', 'máy bơm'), ('A_Q4A_1_1', 'QT_TOTAL_SL', 'quạt trần'), ('A_Q4A_1_5', 'QTG_TOTAL_SL', 'quạt thông gió')]:
+        if cond in cols and sel(r[cond]) and num(r.get(totc)) == 0:
+            add(r, 'A. Logic', 'Có bán nhưng khai 0 model', f'{totc}=0', f'Cửa hàng có bán {cat} nhưng không liệt kê model nào', 'Nghi ngờ')
+
 # ---------------- product loops ----------------
 loops = [('Quạt trần', 'QT', 'A1_2', 'A3', 'A8', 'A9', 'QT_TOTAL_SL'),
          ('Quạt hút', 'QTG', 'B1_2', 'B3', 'B8', 'B9', 'QTG_TOTAL_SL'),
@@ -222,6 +254,64 @@ for _, r in df.iterrows():
     ph = str(r['T_S1_2']).split('.')[0]
     if not re.fullmatch(r'[35789]\d{8}', ph):
         add(r, 'B. Thực tế', 'SĐT không hợp lệ', ph, 'SĐT di động không đúng định dạng 10 số', 'Nghi ngờ')
+
+
+# ---- Doanh số model so với doanh thu khai báo (Q30 × tỉ trọng Q3)
+def rev_upper(v):
+    t = str(v).lower().replace(',', '').replace('.', '')
+    nums = [float(x) for x in re.findall(r'\d+', t)]
+    if not nums or 'trên' in t:
+        return np.nan
+    m = max(nums)
+    if 'tỷ' in t and m < 1000: return m * 1e9
+    if 'triệu' in t and m < 100000: return m * 1e6
+    return m
+it['val'] = it.qty * it.price_k * 1000
+CATS = [('Máy bơm', ['Máy bơm'], 'T_Q3_2_4'), ('Quạt', ['Quạt trần', 'Quạt hút'], 'T_Q3_2_3')]
+for idx, r in df.iterrows():
+    up = rev_upper(r.get('Q30'))
+    if np.isnan(up):
+        continue
+    for name, ng, sc in CATS:
+        share = num(r.get(sc))
+        v = it[(it.row == idx) & it.nganh.isin(ng)].val.sum()
+        if np.isnan(share) or share <= 0 or v <= 0:
+            continue
+        cap = up * share / 100
+        if v > 3 * cap:
+            add(r, 'B. Thực tế', 'Doanh số model vượt doanh thu khai báo',
+                f'{name}: Σ SL×giá = {v/1e6:,.0f} triệu; Q30 tối đa {up/1e6:,.0f} triệu × {share:g}% = {cap/1e6:,.0f} triệu',
+                f'Doanh số các model {name.lower()} gấp {v/cap:.1f} lần doanh thu ngành hàng tối đa theo Q30 – kiểm tra SL, giá, Q30 hoặc tỉ trọng Q3', 'Nghi ngờ')
+
+# ---- Loại sản phẩm trong loop phải có tỉ trọng ở Q4B/Q4C
+TYPE_MAP = [  # (ngành, tiền tố mã loại trong loop, cột tỉ trọng chấp nhận, tên câu)
+    ('Máy bơm', '3.', ['T_Q4B_2_2', 'T_Q4B_2_3'], 'Q4B (tăng áp cơ/điện tử)'),
+    ('Máy bơm', '4.', ['T_Q4B_2_4'], 'Q4B (ly tâm)'),
+    ('Quạt hút', '1.', ['T_Q4C_2_1', 'T_Q4C_2_3'], 'Q4C (âm trần)'),
+    ('Quạt hút', '2.', ['T_Q4C_2_2'], 'Q4C (gắn tường)'),
+    ('Quạt hút', '4.', ['T_Q4C_2_4'], 'Q4C (nối ống)'),
+]
+for (rid, ng), g in it.groupby(['row', 'nganh']):
+    r = df.loc[rid]
+    for cat, pre, scs, qname in TYPE_MAP:
+        if ng != cat or not any(scs[0][:-2] in c for c in cols):
+            continue
+        hit = g[g.type.str.startswith(pre)]
+        if len(hit) and all(np.isnan(num(r.get(c))) or num(r.get(c)) == 0 for c in scs if c in cols):
+            add(r, 'B. Thực tế', 'Loại model không khớp cơ cấu loại',
+                f'{cat}: {len(hit)} model loại "{hit.type.iloc[0]}"', f'Có bán loại này nhưng tỉ trọng {qname} = 0', 'Nghi ngờ')
+
+# ---- Thông tin cửa hàng bất thường
+for c, lo, hi, name in [('Q1A', 5, 1000, 'Diện tích'), ('Q2', 1, 30, 'Số nhân viên')]:
+    if c not in cols: continue
+    for _, r in df.iterrows():
+        v = num(r[c])
+        if not np.isnan(v) and (v < lo or v > hi):
+            add(r, 'B. Thực tế', 'Thông tin cửa hàng bất thường', f'{name} ({c}) = {v:g}', f'Ngoài khoảng hợp lý {lo}–{hi}', 'Nghi ngờ')
+for _, r in df.iterrows():
+    up = rev_upper(r.get('Q30')); n2 = num(r.get('Q2'))
+    if not np.isnan(up) and up >= 1e9 and not np.isnan(n2) and n2 <= 1:
+        add(r, 'B. Thực tế', 'Thông tin cửa hàng bất thường', f'Q30={r["Q30"]}, Q2={n2:g}', 'Doanh thu từ 500 triệu/tháng trở lên nhưng chỉ 1 người bán', 'Nghi ngờ')
 
 # ---------------- C. Trùng lặp ----------------
 dups = []
