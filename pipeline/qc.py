@@ -175,7 +175,7 @@ for _, x in it.iterrows():
 
 # duplicate model inside a store
 for (rid, cat, mk), g in it.groupby(['row', 'nganh', 'model_key']):
-    if len(g) > 1 and mk:
+    if len(g) > 1 and mk and not (g.is_other.all() and not re.search(r'\d', mk)):   # "Khác" chỉ ghi hãng thì không kết luận trùng model
         add(df.loc[rid], 'A. Logic', 'Model lặp trong cùng cửa hàng', f'{cat}: {g.model.iloc[0]} {g.mspec.iloc[0]} ×{len(g)}', 'Cùng một model nhập nhiều lần trong một phiếu')
 
 # ---------------- B. Thực tế ----------------
@@ -186,8 +186,8 @@ for _, x in it.iterrows():
     lab = f'{x.nganh} #{x.k} ({x.model}{" – " + x.mspec if x.mspec else ""})'
     if x.unit_err:
         add(r, 'B. Thực tế', 'Sai đơn vị giá', f'{lab}: giá={x.price:,.0f}', f'Phần lớn phiếu nhập giá theo nghìn đồng; giá này nhập theo đồng (≈{x.price_k:,.0f} nghìn)')
-    if x.qty >= 1000:
-        add(r, 'B. Thực tế', 'Số lượng là giá nhập nhầm', f'{lab}: SL={x.qty:,.0f}, giá={x.price:,.0f}', 'Số lượng ≥1000 và gần bằng giá – nhập nhầm giá vào ô số lượng')
+    if x.qty >= 1000 or (x.qty >= 50 and x.qty == x.price_k):
+        add(r, 'B. Thực tế', 'Số lượng là giá nhập nhầm', f'{lab}: SL={x.qty:,.0f}, giá={x.price:,.0f}', 'Số lượng ≥1000 hoặc đúng bằng giá – nhập nhầm giá vào ô số lượng')
 
 # price outlier vs same model
 for (cat, mk), g in it[it.model_key != ''].groupby(['nganh', 'model_key']):
@@ -212,7 +212,7 @@ for cat, g in it.groupby('nganh'):
     q1, q3 = qv.quantile(.25), qv.quantile(.75); hiq = q3 + 3 * (q3 - q1)
     fences[cat + '_qty'] = hiq
     for _, x in g.iterrows():
-        if hiq < x.qty < 1000:
+        if hiq < x.qty < 1000 and x.qty != x.price_k:
             add(df.loc[x.row], 'B. Thực tế', 'Số lượng bất thường', f'{x.nganh}: {x.model} {x.mspec} SL={x.qty:g}', f'Cao hơn ngưỡng {hiq:g} (Q3+3×IQR)', 'Nghi ngờ')
 
 # model-blade/type consistency
@@ -243,6 +243,8 @@ valid = {
 for _, r in df.iterrows():
     d = norm(r['Q_9'])
     if r['City'] in valid:
+        if r['City'] == 'TP. HỒ CHÍ MINH':
+            d = re.sub(r'^(?:q|quan)?\s*0?(\d{1,2})$', r'quan \1', d)   # "10", "Q12" = Quận 10, Quận 12
         ok = any(v == d or d.endswith(' ' + v) for v in valid[r['City']])
         if not ok:
             add(r, 'B. Thực tế', 'Quận/huyện không khớp thành phố', f"{r['City']} / Q_9='{r['Q_9']}' / phường '{r['Q_11']}'", 'Sai chính tả hoặc không thuộc tỉnh/thành đã chọn', 'Nghi ngờ')
@@ -310,6 +312,66 @@ for _, r in df.iterrows():
     if not np.isnan(up) and up >= 1e9 and not np.isnan(n2) and n2 <= 1:
         add(r, 'B. Thực tế', 'Thông tin cửa hàng bất thường', f'Q30={r["Q30"]}, Q2={n2:g}', 'Doanh thu từ 500 triệu/tháng trở lên nhưng chỉ 1 người bán', 'Nghi ngờ')
 
+# ---------------- Bổ sung 29/12/2026 ----------------
+# Mã ID theo thành phố (chữ số đầu của đa số phiếu trong thành phố)
+for city_, g in df.groupby('City'):
+    pre = g.IDs.str[0].mode()[0]; ln = int(g.IDs.str.len().mode()[0])
+    if len(g) < 20 or (g.IDs.str[0] == pre).mean() < 0.8:
+        continue
+    for _, r in g.iterrows():
+        if r.IDs[0] != pre:
+            add(r, 'A. Logic', 'Mã ID không đúng dải của thành phố', f'ID={r.IDs}, {city_}', f'Phiếu ở {city_} dùng ID bắt đầu bằng {pre}; ID này bắt đầu bằng {r.IDs[0]}', 'Nghi ngờ')
+        elif len(r.IDs) != ln:
+            add(r, 'A. Logic', 'Mã ID không đúng dải của thành phố', f'ID={r.IDs}, {city_}', f'ID có {len(r.IDs)} chữ số, đa số phiếu có {ln} chữ số', 'Nghi ngờ')
+# Ô tên PVV
+for _, r in df.iterrows():
+    pn = norm(r.PVV)
+    if not re.search(r'[a-z]', pn):
+        add(r, 'A. Logic', 'Ô tên PVV nhập sai', f'PVV="{r.PVV}"', 'Ô tên PVV là số, không phải tên người')
+    elif pn == norm(r.get('T_S1_1')):
+        full = len(pn.split()) >= 2
+        add(r, 'A. Logic', 'Ô tên PVV nhập sai', f'PVV="{r.PVV}", đáp viên="{r["T_S1_1"]}"', 'Tên PVV trùng tên đáp viên – ' + ('nhiều khả năng nhập nhầm tên đáp viên vào ô PVV' if full else 'có thể chỉ trùng tên gọi'), 'Nghi ngờ')
+# Q7 bán dự án nhưng Q6 không có khách dự án (nhà thầu dân dụng tính là khách dự án)
+for a6, a7, cat in [('A_Q6A_', 'A_Q7A_3', 'Quạt trần'), ('A_Q6C_', 'A_Q7C_3', 'Quạt hút'), ('A_Q6E_', 'A_Q7E_3', 'Máy bơm')]:
+    for _, r in df.iterrows():
+        if sel(r.get(a7)) and not any(sel(r.get(a6 + k)) for k in ('1', '2', '3', '4', '8', '97')):
+            add(r, 'A. Logic', 'Bán dự án nhưng không có khách dự án', f'{cat}: {a7[2:5]} có "Bán cho dự án/nhà thầu"', f'{a6[2:5]} không có chủ đầu tư, nhà thầu (kể cả dân dụng) hay nhà máy', 'Nghi ngờ')
+# Loại/số cánh ghi ở "Khác" dù đã có mã
+for _, x in it[it.type.str.startswith('96.') & (it.nganh == 'Quạt trần')].iterrows():
+    d = re.findall(r'\d+', x.tspec)
+    if d and int(d[0]) >= 3:
+        add(df.loc[x.row], 'A. Logic', 'Số cánh ghi ở "Khác" dù có mã sẵn', f'Quạt trần #{x.k} ({x.model}{" – " + x.mspec if x.mspec else ""}): "{x.tspec}"', 'Danh sách đã có mã 3, 4, 5 và từ 6 cánh trở lên')
+# Loại cửa hàng S2
+for _, r in df.iterrows():
+    t = norm(r.get('Q_17_S')) if not blank(r.get('Q_17_S')) else ''
+    if 'Khác' in str(r['S2']) and re.search(r'chuyen (may bom|quat)', t):
+        add(r, 'A. Logic', 'Loại cửa hàng "Khác" dù có mã sẵn', f'S2 ghi rõ "{r["Q_17_S"]}"', 'Danh sách S2 đã có loại cửa hàng này')
+        continue
+    for sc, nm, kw in [('T_Q3_2_4', 'máy bơm', 'chuyên máy bơm'), ('T_Q3_2_3', 'quạt', 'chuyên quạt')]:
+        v = num(r.get(sc))
+        if v >= 70 and kw not in str(r['S2']):
+            add(r, 'B. Thực tế', 'Loại cửa hàng mâu thuẫn cơ cấu', f'S2={r["S2"]}, % {nm}={v:g}', f'{nm.capitalize()} ≥70% doanh thu nhưng S2 không phải cửa hàng {kw}', 'Nghi ngờ')
+# Model "Khác": thiếu mã model / mã trùng model có sẵn nhưng khác hãng hoặc khác cách viết
+bare = {}
+for m in it[~it.is_other].model.unique():
+    brand = re.split(r'[_ ]', m)[0]
+    for code in {m.split('_', 1)[1] if '_' in m else ''}:
+        c = norm(code).replace(' ', '')
+        if len(c) >= 5 and re.search(r'\d', c):
+            bare[c] = m
+for _, x in it[it.is_other & (it.mspec != '')].iterrows():
+    r = df.loc[x.row]; key = norm(x.mspec).replace(' ', '')
+    if not re.search(r'\d', x.mspec):
+        add(r, 'B. Thực tế', 'Model "Khác" thiếu mã model', f'{x.nganh}: ghi rõ "{x.mspec}"', 'Chỉ ghi hãng/mô tả, không có mã model nên không đối chiếu được giá và sản phẩm', 'Nghi ngờ')
+    elif key not in coded:
+        hit = next((m for c, m in bare.items() if key.endswith(c)), None)
+        if hit:
+            add(r, 'B. Thực tế', 'Model "Khác" nghi trùng model có sẵn (khác hãng/cách viết)', f'{x.nganh}: ghi rõ "{x.mspec}"', f'Mã model giống "{hit}" trong danh sách – kiểm tra lại hãng và chọn mã có sẵn nếu đúng', 'Nghi ngờ')
+# Một giá cho mọi model
+for (rid, ng), g in it.groupby(['row', 'nganh']):
+    if g.model_key.nunique() >= 3 and g.price_k.nunique() == 1:
+        add(df.loc[rid], 'B. Thực tế', 'Cùng một giá cho mọi model', f'{ng}: {len(g)} model đều giá {g.price_k.iloc[0]:,.0f}k', 'Từ 3 model khác nhau trở lên nhưng giá giống hệt nhau', 'Nghi ngờ')
+
 # ---------------- C. Trùng lặp ----------------
 dups = []
 df['store_key'] = (df['T_S0B_1'].apply(norm) + '|' + df['T_S0B_2'].apply(norm) + '|' + df['T_S0B_3'].apply(norm))
@@ -326,6 +388,32 @@ for key, label in [('phone', 'SĐT'), ('store_key', 'Tên + địa chỉ')]:
         else:
             dups.append(dict(Loai=label, GiaTri=v, PVV=g.PVV.iloc[0], IDs=', '.join(g.IDs), GhiChu='Cùng PVV – coi là nhập lại, không tính lỗi'))
 
+# Cùng PVV, cùng SĐT nhưng là hai cửa hàng khác nhau (không phải nhập lại)
+from difflib import SequenceMatcher
+def like(a, b):
+    return SequenceMatcher(None, a, b).ratio()
+STOP = r'\b(cua hang|ch|dien nuoc|thiet bi|dien|nuoc|dai ly|cong ty|tnhh|vat tu|vat lieu|kim khi)\b'
+df['core'] = df['T_S0B_1'].apply(lambda v: re.sub(STOP, '', norm(v)).replace(' ', ''))
+df['no_'] = df['T_S0B_2'].apply(lambda v: norm(v).replace(' ', '')); df['st_'] = df['T_S0B_3'].apply(lambda v: norm(v).replace(' ', ''))
+for (pvv, ph), g in df.groupby(['PVV', 'phone']):
+    if len(g) > 1 and g.core.nunique() > 1:
+        for _, r in g.iterrows():
+            o = g[(g.SbjNum != r.SbjNum) & (g.core != r.core)]
+            if len(o) and any(like(r.core, c) < 0.8 for c in o.core):
+                add(r, 'C. Trùng lặp', 'Trùng SĐT giữa hai cửa hàng khác nhau (cùng PVV)', f'SĐT={ph}: {r.T_S0B_1}', 'Trùng với: ' + ', '.join(f'{a} ({b})' for a, b in zip(o.IDs, o.T_S0B_1)), 'Nghi ngờ')
+# Cửa hàng gần trùng giữa PVV khác nhau (sai chính tả, khác số nhà/tên)
+rec = list(df[['City', 'PVV', 'core', 'no_', 'st_', 'store_key', 'phone']].itertuples(index=False))
+for i, j in combinations(range(len(rec)), 2):
+    a, b = rec[i], rec[j]
+    if a.City != b.City or a.PVV == b.PVV or a.store_key == b.store_key or a.phone == b.phone:
+        continue
+    same_no = a.no_ == b.no_ and re.search(r'\d', a.no_)
+    same_nm = len(a.core) >= 4 and a.core == b.core
+    if (same_no or same_nm) and like(a.st_, b.st_) >= 0.8:
+        why = 'Cùng số nhà và đường' + (', cùng tên' if same_nm else ', khác tên cửa hàng') if same_no else 'Cùng tên và đường, khác số nhà'
+        for r, o in ((df.iloc[i], df.iloc[j]), (df.iloc[j], df.iloc[i])):
+            add(r, 'C. Trùng lặp', 'Cửa hàng gần trùng giữa PVV khác nhau', f'{r.T_S0B_1}, {r.T_S0B_2} {r.T_S0B_3}', f'{why}: {o.IDs} ({o.PVV}) – {o.T_S0B_1}, {o.T_S0B_2} {o.T_S0B_3}', 'Nghi ngờ')
+
 for v, g in df.groupby('IDs'):
     if len(g) > 1:
         info = '; '.join(f"SbjNum {a} – {b} – {c}" for a, b, c in zip(g.SbjNum, g.PVV, g.T_S0B_1))
@@ -334,16 +422,15 @@ for v, g in df.groupby('IDs'):
 
 # answer-vector similarity
 ans_cols = [c for c in cols[cols.index('S2'):] if df[c].notna().any()]
-A = df[ans_cols].astype(str).replace({'nan': ''})
+A = df[ans_cols].astype(object).where(df[ans_cols].notna(), '').astype(str).replace({'0': '', '0.0': ''})   # ô trống và mục không chọn không tính là giống nhau
 sim_pairs = []
-for i, j in combinations(range(len(df)), 2):
-    a, b = A.iloc[i].values, A.iloc[j].values
-    mask = (a != '') | (b != '')
-    if mask.sum() < 40:
-        continue
-    s = (a[mask] == b[mask]).mean()
-    if s >= 0.85:
-        sim_pairs.append((i, j, s))
+V = np.column_stack([pd.factorize(A[c])[0] for c in A.columns])
+B = (A == '').to_numpy()
+for i in range(len(df) - 1):
+    mask = ~(B[i] & B[i + 1:])
+    n = mask.sum(axis=1)
+    s = ((V[i] == V[i + 1:]) & mask).sum(axis=1) / np.maximum(n, 1)
+    sim_pairs += [(i, i + 1 + j, s[j]) for j in np.where((n >= 40) & (s >= 0.85))[0]]
 
 # ---------------- D. Cheating ----------------
 def dur_min(v):

@@ -17,6 +17,16 @@ for c in k.columns:
 ren = {c: c.split(' | ', 1)[1] for c in s.columns if ' | ' in c}
 s = s.rename(columns=ren)
 have = set(s.columns)
+# Phiếu đã hủy trên STG (Status = Canceled) không đưa vào QC
+s = s[s['Status'] != 'Canceled'].reset_index(drop=True)
+# Gộp các cách viết khác nhau của cùng một PVV trong cùng thành phố (hoa/thường, dấu, khoảng trắng) về cách viết nhiều nhất
+import unicodedata
+def _plain(v):
+    v = unicodedata.normalize('NFD', ' '.join(str(v).lower().replace('đ', 'd').split()))
+    return ''.join(ch for ch in v if unicodedata.category(ch) != 'Mn')
+_nm = s['Int_infor'].apply(lambda v: ' '.join(w.capitalize() for w in unicodedata.normalize('NFC', str(v)).split()))
+_top = _nm.groupby([s['S0'], _nm.map(_plain)]).agg(lambda v: v.value_counts().index[0])
+s['Int_infor'] = [_top[(c, _plain(n))] for c, n in zip(s['S0'], _nm)]
 
 def split_ans(v):
     return [x.strip() for x in str(v).split('; ')] if str(v).strip() else []
