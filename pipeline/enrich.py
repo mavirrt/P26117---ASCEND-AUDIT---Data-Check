@@ -29,7 +29,7 @@ ACT = {  # check: (hành động đề xuất, người xử lý, ưu tiên)
  'Loại cửa hàng "Khác" dù có mã sẵn': ('DP recode về mã S2 có sẵn', 'DP', 'Trung bình'),
  'Loại cửa hàng mâu thuẫn cơ cấu': ('Xác minh loại cửa hàng S2 và tỉ trọng Q3', 'Supervisor', 'Trung bình'),
  'Model "Khác" thiếu mã model': ('PVV bổ sung mã model từ ảnh hoặc gọi lại cửa hàng', 'Supervisor', 'Trung bình'),
- 'Model "Khác" nghi trùng model có sẵn (khác hãng/cách viết)': ('Xác minh hãng; DP recode về mã có sẵn nếu đúng', 'DP', 'Trung bình'),
+ 'Model "Khác" nghi trùng mã có sẵn': ('Xác minh hãng; DP recode về mã có sẵn nếu đúng', 'DP', 'Trung bình'),
  'Cùng một giá cho mọi model': ('Xác minh giá từng model với PVV', 'Supervisor', 'Trung bình'),
  'Trùng SĐT giữa hai cửa hàng khác nhau (cùng PVV)': ('Gọi số điện thoại để xác định thuộc cửa hàng nào; sửa phiếu còn lại', 'Supervisor', 'Cao'),
  'Cửa hàng gần trùng giữa PVV khác nhau': ('Đối chiếu ảnh/địa chỉ; nếu cùng cửa hàng thì giữ một phiếu', 'Supervisor', 'Cao'),

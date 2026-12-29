@@ -330,7 +330,7 @@ for _, r in df.iterrows():
         add(r, 'A. Logic', 'Ô tên PVV nhập sai', f'PVV="{r.PVV}"', 'Ô tên PVV là số, không phải tên người')
     elif pn == norm(r.get('T_S1_1')):
         full = len(pn.split()) >= 2
-        add(r, 'A. Logic', 'Ô tên PVV nhập sai', f'PVV="{r.PVV}", đáp viên="{r["T_S1_1"]}"', 'Tên PVV trùng tên đáp viên – ' + ('nhiều khả năng nhập nhầm tên đáp viên vào ô PVV' if full else 'có thể chỉ trùng tên gọi'), 'Nghi ngờ')
+        add(r, 'A. Logic', 'Ô tên PVV nhập sai', f'PVV="{r.PVV}"', 'Tên PVV trùng tên đáp viên – ' + ('nhiều khả năng nhập nhầm tên đáp viên vào ô PVV' if full else 'có thể chỉ trùng tên gọi'), 'Nghi ngờ')
 # Q7 bán dự án nhưng Q6 không có khách dự án (nhà thầu dân dụng tính là khách dự án)
 for a6, a7, cat in [('A_Q6A_', 'A_Q7A_3', 'Quạt trần'), ('A_Q6C_', 'A_Q7C_3', 'Quạt hút'), ('A_Q6E_', 'A_Q7E_3', 'Máy bơm')]:
     for _, r in df.iterrows():
@@ -366,7 +366,7 @@ for _, x in it[it.is_other & (it.mspec != '')].iterrows():
     elif key not in coded:
         hit = next((m for c, m in bare.items() if key.endswith(c)), None)
         if hit:
-            add(r, 'B. Thực tế', 'Model "Khác" nghi trùng model có sẵn (khác hãng/cách viết)', f'{x.nganh}: ghi rõ "{x.mspec}"', f'Mã model giống "{hit}" trong danh sách – kiểm tra lại hãng và chọn mã có sẵn nếu đúng', 'Nghi ngờ')
+            add(r, 'B. Thực tế', 'Model "Khác" nghi trùng mã có sẵn', f'{x.nganh}: ghi rõ "{x.mspec}"', f'Mã model giống "{hit}" trong danh sách – kiểm tra lại hãng và chọn mã có sẵn nếu đúng', 'Nghi ngờ')
 # Một giá cho mọi model
 for (rid, ng), g in it.groupby(['row', 'nganh']):
     if g.model_key.nunique() >= 3 and g.price_k.nunique() == 1:
@@ -400,7 +400,7 @@ for (pvv, ph), g in df.groupby(['PVV', 'phone']):
         for _, r in g.iterrows():
             o = g[(g.SbjNum != r.SbjNum) & (g.core != r.core)]
             if len(o) and any(like(r.core, c) < 0.8 for c in o.core):
-                add(r, 'C. Trùng lặp', 'Trùng SĐT giữa hai cửa hàng khác nhau (cùng PVV)', f'SĐT={ph}: {r.T_S0B_1}', 'Trùng với: ' + ', '.join(f'{a} ({b})' for a, b in zip(o.IDs, o.T_S0B_1)), 'Nghi ngờ')
+                add(r, 'C. Trùng lặp', 'Trùng SĐT giữa hai cửa hàng khác nhau (cùng PVV)', f'SĐT {ph[:3]}***{ph[-3:]}: {r.T_S0B_1}', 'Trùng với: ' + ', '.join(f'{a} ({b})' for a, b in zip(o.IDs, o.T_S0B_1)), 'Nghi ngờ')
 # Cửa hàng gần trùng giữa PVV khác nhau (sai chính tả, khác số nhà/tên)
 rec = list(df[['City', 'PVV', 'core', 'no_', 'st_', 'store_key', 'phone']].itertuples(index=False))
 for i, j in combinations(range(len(rec)), 2):

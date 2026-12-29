@@ -421,7 +421,9 @@ function summary(IV,IS,conf,pv,clean){
   const short=D.cheat.filter(c=>c.kind==='Thời lượng ngắn'&&IV.some(i=>i.id===String(c.id)));
   if(short.length){const g={};short.forEach(c=>g[c.pvv]=(g[c.pvv]||0)+1);const top=Object.entries(g).sort((a,b)=>b[1]-a[1])[0];F.push(`${short.length} phiếu dưới 10 phút (trung vị ${D.med} phút); ${esc(top[0])} chiếm ${top[1]} phiếu — nên back-check.`)}
   const lg=IS.filter(e=>e.grp==='A. Logic'&&e.sev===CONF).length;
-  F.push(`Logic tỉ trọng (16 cặp câu Q3–Q7, Q13) và điều kiện lọc câu đều đúng; lỗi chủ yếu nằm ở phần nhập model, giá và số lượng.`);
+  const nOf=ks=>new Set(IS.filter(e=>ks.includes(e.chk)).map(e=>e.sbj)).size;
+  const sh=nOf(['Tổng % ≠ 100','% cho mục không chọn','Chọn nhưng thiếu %']),rt=nOf(['Trả lời sai điều kiện lọc','Thiếu câu theo điều kiện lọc']);
+  F.push(`Tỉ trọng 16 cặp câu Q3–Q7, Q13: ${sh?`${sh} phiếu có lỗi`:'không có lỗi'}; điều kiện lọc câu: ${rt?`${rt} phiếu có lỗi`:'không có lỗi'}.`);
   $('#findings').innerHTML=F.map((f,i)=>`<li><span class="n">${i+1}</span><span>${f}</span></li>`).join('');
   const g={};IS.forEach(e=>{if(e.pri!=='Cao')return;(g[e.chk]=g[e.chk]||{a:e.act,o:e.own,n:0,iv:new Set()});g[e.chk].n++;g[e.chk].iv.add(e.sbj)});
   const nx=Object.entries(g).sort((a,b)=>b[1].n-a[1].n);
