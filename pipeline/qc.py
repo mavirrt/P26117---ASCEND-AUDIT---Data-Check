@@ -367,7 +367,7 @@ for pvv, g in df.sort_values('VStart').groupby('PVV'):
             if ov >= 5:
                 rr = df[df.IDs == b.IDs].iloc[0]
                 add(rr, 'D. Nghi cheating', 'Chồng giờ với phiếu khác', f'{a.IDs} và {b.IDs} chồng {ov:.0f} phút', 'Cùng PVV mở hai phiếu cùng lúc', 'Nghi ngờ')
-                cheat.append(dict(PVV=pvv, City=b.City, ID=f'{a.IDs} / {b.IDs}', Loai='Chồng giờ', BangChung=f'{a.IDs}: {a.VStart:%d/%m %H:%M}–{a.VEnd:%H:%M}; {b.IDs}: {b.VStart:%d/%m %H:%M}–{b.VEnd:%H:%M} (chồng {ov:.0f} phút)'))
+                cheat.append(dict(PVV=pvv, City=b.City, ID=f'{a.IDs} / {b.IDs}', Loai='Chồng giờ', BangChung=f'{a.IDs}: {pd.to_datetime(a.VStart):%d/%m %H:%M}–{pd.to_datetime(a.VEnd):%H:%M}; {b.IDs}: {pd.to_datetime(b.VStart):%d/%m %H:%M}–{pd.to_datetime(b.VEnd):%H:%M} (chồng {ov:.0f} phút)'))
 for i, j, s in sim_pairs:
     ri, rj = df.iloc[i], df.iloc[j]
     same = ri.PVV == rj.PVV
